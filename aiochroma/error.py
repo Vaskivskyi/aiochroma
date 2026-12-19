@@ -1,32 +1,32 @@
-"""Error module"""
+"""ChromaLights error module."""
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 
-class ChromaError(Exception):
-    """Base class for errors in AIOChroma library"""
+class ChromaLightsError(Exception):
+    """Base ChromaLights error."""
 
     def __init__(
-        self, *args: Any, message: Optional[str] = None, **_kwargs: Any
+        self, *args: Any, message: str | None = None, **_kwargs: Any
     ) -> None:
-        """Initialise base error"""
+        """Initialise the error."""
 
         super().__init__(*args, message)
 
 
-class ChromaUnknownLayout(ChromaError):
-    """Unknown layout"""
+class ChromaLightsResultError(ChromaLightsError):
+    """Chroma SDK returned a non-zero result."""
 
 
-class ChromaResultError(ChromaError):
-    """Result error on the request"""
+class ChromaLightsUnknownLayoutError(ChromaLightsError):
+    """Unknown keyboard layout."""
 
 
-class ChromaUnknownTarget(ChromaError):
-    """Unknown target"""
+class ChromaLightsUnknownTargetError(ChromaLightsError):
+    """Unknown target device."""
 
 
-class ChromaWrongParameter(ChromaError):
-    """Wrong parameter"""
+class ChromaLightsWrongParameterError(ChromaLightsError):
+    """Wrong parameter value."""

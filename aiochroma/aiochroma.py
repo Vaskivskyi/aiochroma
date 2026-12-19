@@ -1,4 +1,4 @@
-"""AIOChroma module"""
+"""ChromaLights module."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import aiohttp
 
 from .connection import Connection
 from .const import (
+    BRIGHTNESS_MAX,
     CHROMA_EFFECT,
     CHROMA_KEYBOARD_HEIGHT,
     CHROMA_KEYBOARD_WIDTH,
@@ -23,69 +24,68 @@ from .const import (
     EFFECT_NONE,
     EFFECT_STATIC,
     KEY_CODES,
-    KEY_HEADSET,
     KEY_KEYBOARD,
-    KEY_KEYPAD,
-    KEY_LINK,
-    KEY_MOUSE,
-    KEY_MOUSEPAD,
     KEYREG,
     LAYOUT,
 )
-from .dataclass import Color
-from .error import ChromaUnknownLayout, ChromaUnknownTarget, ChromaWrongParameter
+from .dataclass import CLColor
+from .error import (
+    ChromaLightsUnknownLayoutError,
+    ChromaLightsUnknownTargetError,
+    ChromaLightsWrongParameterError,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class AIOChroma:
-    """AIOChroma class"""
+class ChromaLights:
+    """Razer Chroma lights control."""
 
     def __init__(
         self,
         host: str,
-        targets: list["str"],
+        targets: list[str],
         layout: str,
         session: aiohttp.ClientSession | None = None,
-    ):
-        """Initialize AIOChroma module"""
+    ) -> None:
+        """Initialise the instance."""
 
         if layout in LAYOUT:
             self._layout = LAYOUT[layout].copy()
         else:
-            raise ChromaUnknownLayout(layout)
+            raise ChromaLightsUnknownLayoutError(layout)
 
         self._connection: Connection = Connection(host, session=session)
         self._connected: bool = False
 
-        self._state: dict[str, dict[str, Any]] = dict()
+        self._state: dict[str, dict[str, Any]] = {}
 
         for target in targets:
             if target in CHROMA_TARGETS:
-                self._state[target] = dict()
+                self._state[target] = {}
                 self._state[target]["brightness"] = DEFAULT_BRIGHTNESS
                 self._state[target]["color"] = DEFAULT_COLOR
                 self._state[target]["state"] = True
 
         self._state_keyboard: list[list[int]] = [
-            [0 for i in range(CHROMA_KEYBOARD_WIDTH)]
-            for j in range(CHROMA_KEYBOARD_HEIGHT)
+            [0 for _ in range(CHROMA_KEYBOARD_WIDTH)]
+            for _ in range(CHROMA_KEYBOARD_HEIGHT)
         ]
 
     async def async_initialize(
-        self, targets: list[str], color: Color = DEFAULT_COLOR
-    ) -> bool:
-        """Initialize devices"""
+        self, targets: list[str], color: CLColor = DEFAULT_COLOR
+    ) -> None:
+        """Initialise the devices."""
 
         for target in targets:
-            if not target in CHROMA_TARGETS:
-                raise ChromaUnknownTarget(target)
+            if target not in CHROMA_TARGETS:
+                raise ChromaLightsUnknownTargetError(target)
 
             await self.async_effect_color(target=target, color=color)
-            _LOGGER.debug(f"Target `{target}` initialized")
+            _LOGGER.debug("Target `%s` initialized", target)
 
     async def async_connect(self) -> bool:
-        """Connect to Chroma"""
+        """Connect to the Chroma SDK."""
 
         # Identify first
         await self._connection.async_identify()
@@ -101,12 +101,12 @@ class AIOChroma:
         return self._connected
 
     async def async_keep(self) -> None:
-        """Keep connection"""
+        """Keep the connection active."""
 
         await self._connection.async_keep()
 
     async def async_disconnect(self) -> None:
-        """Disconnect"""
+        """Disconnect from the Chroma SDK."""
 
         await self._connection.async_disconnect()
         self._connected = False
@@ -116,10 +116,10 @@ class AIOChroma:
     async def async_effect_none(
         self, target: str, sleep: float = DEFAULT_SLEEP
     ) -> None:
-        """Send none message"""
+        """Turn the target off with the none effect."""
 
         if target not in CHROMA_TARGETS:
-            raise ChromaUnknownTarget(target)
+            raise ChromaLightsUnknownTargetError(target)
 
         payload = json.dumps(
             {
@@ -135,14 +135,14 @@ class AIOChroma:
     async def async_effect_color(
         self,
         target: str,
-        color: Color | None = None,
+        color: CLColor | None = None,
         brightness: int | None = None,
         sleep: float = DEFAULT_SLEEP,
     ) -> None:
-        """Single color effect"""
+        """Set a single color effect."""
 
         if target not in CHROMA_TARGETS:
-            raise ChromaUnknownTarget(target)
+            raise ChromaLightsUnknownTargetError(target)
 
         if not brightness:
             brightness = self._state[target]["brightness"]
@@ -166,20 +166,23 @@ class AIOChroma:
     async def async_effect_blink(
         self,
         target: str,
-        color: Color | None = None,
+        color: CLColor | None = None,
         brightness: int | None = None,
         repeats: int = 1,
         spacing: float = DEFAULT_SPACING,
     ) -> None:
-        """Blink effect"""
+        """Run the blink effect."""
 
         if target not in CHROMA_TARGETS:
-            raise ChromaUnknownTarget(target)
+            raise ChromaLightsUnknownTargetError(target)
 
         while repeats:
             await self.async_effect_none(target=target, sleep=spacing)
             await self.async_effect_color(
-                target=target, color=color, brightness=brightness, sleep=spacing
+                target=target,
+                color=color,
+                brightness=brightness,
+                sleep=spacing,
             )
 
             repeats -= 1
@@ -189,7 +192,7 @@ class AIOChroma:
     async def async_effect_keyboard(
         self, effect: list[list[int]], spacing: float = DEFAULT_SPACING
     ) -> None:
-        """Keyboard by key effect"""
+        """Set a per-key keyboard effect."""
 
         payload = json.dumps(
             {
@@ -207,11 +210,11 @@ class AIOChroma:
 
     ### KEYBOARD -->
 
-    async def async_parse_message(self, message) -> list[str]:
-        """Parse message"""
+    async def async_parse_message(self, message: str) -> list[str]:
+        """Parse a message into a list of keys."""
 
-        key_sp = dict()
-        keys = list()
+        key_sp = {}
+        keys = []
 
         # Find special keys
         for match in KEYREG.finditer(message):
@@ -233,13 +236,16 @@ class AIOChroma:
         self,
         effect: list[list[int]],
         keys: list[str] | str,
-        color: Color,
+        color: CLColor,
         brightness: int | None = None,
     ) -> list[list[int]]:
-        """Set keyboard key value"""
+        """Set the color of keyboard keys in the effect."""
 
-        if type(keys) == str:
+        if isinstance(keys, str):
             keys = [keys]
+
+        if brightness is None:
+            brightness = BRIGHTNESS_MAX
 
         for item in keys:
             code = KEY_CODES[item]
@@ -247,26 +253,41 @@ class AIOChroma:
 
         return effect
 
-    async def async_keyboard_sequence(
+    # TODO: Group effect settings to drop the noqa
+    async def async_keyboard_sequence(  # noqa: PLR0913
         self,
         message: str,
-        color: Color = DEFAULT_COLOR,
-        background: int = 0,
+        *,
+        color: CLColor = DEFAULT_COLOR,
+        background: CLColor | None = None,
         brightness: int | None = None,
         tail: int = 0,
         repeats: int = 1,
         spacing: float = DEFAULT_SPACING,
         sleep: float = DEFAULT_SLEEP,
     ) -> None:
-        """Send a key sequence"""
+        """Send a key sequence."""
 
         _LOGGER.debug(
-            f"Starting `keyboard_seqyence` with message=`{message}`, color=`{color}`, background=`{background}`, brightness=`{brightness}`, tail=`{tail}`, repeats=`{repeats}`, spacing=`{spacing}`, sleep=`{sleep}`"
+            "Starting `keyboard_sequence` with message=`%s`, color=`%s`, "
+            "background=`%s`, brightness=`%s`, tail=`%s`, repeats=`%s`, "
+            "spacing=`%s`, sleep=`%s`",
+            message,
+            color,
+            background,
+            brightness,
+            tail,
+            repeats,
+            spacing,
+            sleep,
         )
+
+        if background is None:
+            background = CLColor()
 
         # Get previous keyboard state
         was = self._state["keyboard"].copy()
-        _LOGGER.debug(f"Previous keyboard state: {was}")
+        _LOGGER.debug("Previous keyboard state: %s", was)
 
         # Parse the message
         keys = await self.async_parse_message(message)
@@ -278,8 +299,7 @@ class AIOChroma:
 
         length = len(keys)
         # Don't allow tail longer than message
-        if tail >= length:
-            tail = length - 1
+        tail = min(tail, length - 1)
         while repeats:
             el = 0
 
@@ -302,10 +322,12 @@ class AIOChroma:
                         brightness=brightness,
                     )
                 else:
-                    _LOGGER.warning(f"Key '{keys[el]}' is unknown")
+                    _LOGGER.warning("Key '%s' is unknown", keys[el])
                     continue
 
-                await self.async_effect_keyboard(effect=effect, spacing=spacing)
+                await self.async_effect_keyboard(
+                    effect=effect, spacing=spacing
+                )
 
                 el += 1
 
@@ -324,15 +346,19 @@ class AIOChroma:
                             brightness=brightness,
                         )
 
-                    await self.async_effect_keyboard(effect=effect, spacing=spacing)
+                    await self.async_effect_keyboard(
+                        effect=effect, spacing=spacing
+                    )
 
                     el += 1
 
         # Recover previous state
-        _LOGGER.debug(f"Recovering keyboard state: {was}")
+        _LOGGER.debug("Recovering keyboard state: %s", was)
         if was["state"]:
             await self.async_effect_color(
-                target="keyboard", color=was["color"], brightness=was["brightness"]
+                target="keyboard",
+                color=was["color"],
+                brightness=was["brightness"],
             )
         else:
             await self.async_effect_none(target="keyboard")
@@ -344,117 +370,116 @@ class AIOChroma:
     async def async_turn_off(self, target: str = "") -> None:
         """Turn off the target."""
 
-        if not target in CHROMA_TARGETS:
-            raise ChromaUnknownTarget(target)
+        if target not in CHROMA_TARGETS:
+            raise ChromaLightsUnknownTargetError(target)
 
         await self.async_effect_none(target=target)
-
-        return
 
     async def async_turn_on(
         self,
         target: str = "",
-        color: Color | None = None,
+        color: CLColor | None = None,
         brightness: int | None = None,
     ) -> None:
         """Turn on the target."""
 
         _LOGGER.debug(
-            f"Received command turn_on with target=`{target}`, color=`{color}`, brightness=`{brightness}`"
+            "Received command turn_on with target=`%s`, color=`%s`, "
+            "brightness=`%s`",
+            target,
+            color,
+            brightness,
         )
 
-        if not target in CHROMA_TARGETS:
-            raise ChromaUnknownTarget(target)
+        if target not in CHROMA_TARGETS:
+            raise ChromaLightsUnknownTargetError(target)
 
         if brightness is not None:
-            if brightness > 255 or brightness < 0:
-                raise ChromaWrongParameter(f"Wrong `brightness` value `{brightness}`")
+            if not 0 <= brightness <= BRIGHTNESS_MAX:
+                raise ChromaLightsWrongParameterError(
+                    f"Wrong `brightness` value `{brightness}`"
+                )
             color = self._state[target]["color"]
             # _LOGGER.debug(
-            #     f"Original color: r=`{color.r}`, g=`{color.g}`, b=`{color.b}`, brightness=`{color.brigtness()}`"
+            #     f"Original color: r=`{color.r}`, g=`{color.g}`, "
+            #     f"b=`{color.b}`, brightness=`{color.brightness()}`"
             # )
 
             # # Scale to new brightn
-            # ratio = brightness / color.brigtness()
+            # ratio = brightness / color.brightness()
             # new_color = color.scale(ratio)
 
             # _LOGGER.debug(
-            #     f"New color: r=`{new_color.r}`, g=`{new_color.g}`, b=`{new_color.b}`, brightness=`{new_color.brigtness()}`"
+            #     f"New color: r=`{new_color.r}`, g=`{new_color.g}`, "
+            #     f"b=`{new_color.b}`, brightness=`{new_color.brightness()}`"
             # )
 
         elif color is None:
             color = self._state[target]["color"]
 
-        await self.async_effect_color(target=target, color=color, brightness=brightness)
-
-        return
+        await self.async_effect_color(
+            target=target, color=color, brightness=brightness
+        )
 
     ### <-- ACTIONS
 
     ### STATES -->
 
-    async def async_get_state(self, target: str = "") -> bool:
-        """Get state of the target"""
+    async def async_get_state(self, target: str = "") -> dict[str, Any]:
+        """Get the state of the target, or of all targets."""
 
         # Keep alive if asking
         await self.async_keep()
 
-        if target == str():
+        if not target:
             return self._state
 
-        if not target in CHROMA_TARGETS:
-            raise ChromaUnknownTarget(target)
+        if target not in CHROMA_TARGETS:
+            raise ChromaLightsUnknownTargetError(target)
 
         return self._state[target]
 
     async def async_save_state(
         self,
         target: str,
-        color: Color | None = None,
+        color: CLColor | None = None,
         brightness: int | None = None,
         state: bool | None = None,
     ) -> None:
-        """Save state of the target"""
+        """Save the state of the target."""
 
-        if not target in CHROMA_TARGETS:
-            raise ChromaUnknownTarget(target)
+        if target not in CHROMA_TARGETS:
+            raise ChromaLightsUnknownTargetError(target)
 
         if color:
-            if type(color) != Color:
-                raise ValueError(f"Wrong color `{color}` of type `{type(color)}`")
             self._state[target]["color"] = color
             self._state[target]["state"] = True
 
         if brightness:
-            if type(brightness) != int:
-                raise ValueError(
-                    f"Wrong state `{brightness}` of type `{type(brightness)}`"
-                )
             self._state[target]["brightness"] = brightness
             self._state[target]["state"] = True
 
         if state is not None:
-            if type(state) != bool:
-                raise ValueError(f"Wrong state `{state}` of type `{type(state)}`")
             self._state[target]["state"] = state
 
-    async def async_save_state_keyboard(self, state: list[list[int]] | int = 0) -> None:
-        """Save state of target"""
+    async def async_save_state_keyboard(
+        self, state: list[list[int]] | int = 0
+    ) -> None:
+        """Save the keyboard state."""
 
         if (
-            type(state) == list
+            isinstance(state, list)
             and len(state) == CHROMA_KEYBOARD_HEIGHT
-            and type(state[0]) == list
             and len(state[0]) == CHROMA_KEYBOARD_WIDTH
         ):
             self._state_keyboard = state
             return
 
         # Save the color
-        if type(state) == int:
+        if isinstance(state, int):
             self._state_keyboard = [
-                [state for i in range(CHROMA_KEYBOARD_WIDTH)]
-                for j in range(CHROMA_KEYBOARD_HEIGHT)
+                [state for _ in range(CHROMA_KEYBOARD_WIDTH)]
+                for _ in range(CHROMA_KEYBOARD_HEIGHT)
             ]
         else:
             raise ValueError(f"Wrong value `{state}` of type `{type(state)}`")
@@ -462,13 +487,13 @@ class AIOChroma:
     ### <-- STATES
 
     @property
-    def identity(self) -> dict[str, str]:
-        """Chroma versions"""
+    def identity(self) -> dict[str, Any]:
+        """Return the Chroma SDK identity."""
 
         return self._connection.identity
 
     @property
     def connected(self) -> bool:
-        """Connection state"""
+        """Return the connection state."""
 
         return self._connection.connected
