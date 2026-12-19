@@ -1,12 +1,26 @@
-"""Library init"""
+"""ChromaLights library."""
 
-from .aiochroma import AIOChroma
+from __future__ import annotations
+
+from .aiochroma import ChromaLights
 from .connection import Connection
-from .dataclass import Color, Key
+from .dataclass import CLColor, CLKey
 from .error import (
-    ChromaError,
-    ChromaResultError,
-    ChromaUnknownLayout,
-    ChromaUnknownTarget,
-    ChromaWrongParameter,
+    ChromaLightsError,
+    ChromaLightsResultError,
+    ChromaLightsUnknownLayoutError,
+    ChromaLightsUnknownTargetError,
+    ChromaLightsWrongParameterError,
 )
+
+__all__ = [
+    "CLColor",
+    "CLKey",
+    "ChromaLights",
+    "ChromaLightsError",
+    "ChromaLightsResultError",
+    "ChromaLightsUnknownLayoutError",
+    "ChromaLightsUnknownTargetError",
+    "ChromaLightsWrongParameterError",
+    "Connection",
+]
