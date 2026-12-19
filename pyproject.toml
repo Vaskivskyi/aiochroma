@@ -1,12 +1,13 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools==84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name            = "aiochroma"
 version         = "1.0.0.dev0"
-license         = {text = "Apache-2.0"}
-requires-python = ">=3.9.0"
+license         = "Apache-2.0"
+license-files   = ["LICENSE"]
+requires-python = ">=3.11"
 readme          = "README.md"
 description     = "API wrapper for communication with Razer Chroma devices"
 authors         = [
@@ -15,13 +16,15 @@ authors         = [
 classifiers     = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: Apache Software License",
     "Operating System :: OS Independent",
-    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Libraries",
 ]
 dependencies    = [
-    "aiohttp >=3.8.1",
+    "aiohttp>=3.14.1",
 ]
 
 [project.urls]
@@ -30,3 +33,106 @@ dependencies    = [
 
 [tool.setuptools.packages.find]
 include = ["aiochroma*"]
+
+[tool.setuptools.package-data]
+"aiochroma" = ["py.typed"]
+
+[dependency-groups]
+dev = [
+    "mypy==2.4.1",
+    "prek==0.5.10",
+    "ruff==0.17.4",
+]
+test = [
+    "pytest==9.2.0",
+    "pytest-asyncio==1.4.1.post1",
+    "pytest-cov==7.1.0",
+]
+
+[tool.coverage.run]
+source = ["aiochroma"]
+
+[tool.mypy]
+python_version = "3.11"
+follow_imports = "normal"
+exclude = "tests"
+local_partial_types = true
+strict = true
+extra_checks = false
+no_implicit_optional = true
+warn_incomplete_stub = true
+warn_unreachable = true
+enable_error_code = [
+    "ignore-without-code",
+    "redundant-self",
+    "truthy-iterable",
+]
+disable_error_code = [
+    "annotation-unchecked",
+    "import-not-found",
+    "import-untyped",
+]
+
+[tool.pytest]
+testpaths = ["tests"]
+strict = true
+filterwarnings = ["error"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 79
+src = ["aiochroma"]
+
+[tool.ruff.format]
+exclude = ["*.md"]  # don't format code within markdown files
+
+[tool.ruff.lint]
+select = [
+    "A001",   # Variable {name} is shadowing a Python builtin
+    "ASYNC",  # flake8-async
+    "BLE",    # flake8-blind-except
+    "C",      # complexity
+    "D",      # docstrings
+    "E",      # pycodestyle / error
+    "F",      # pyflakes
+    "I",      # isort
+    "ICN001", # {name} should be imported as {asname}
+    "INP",    # flake8-no-pep420
+    "ISC",    # flake8-implicit-str-concat
+    "LOG",    # flake8-logging
+    "N",      # pep8-naming
+    "PERF",   # Perflint
+    "PGH",    # pygrep-hooks
+    "PIE",    # flake8-pie
+    "PL",     # pylint
+    "PT",     # flake8-pytest-style
+    "PTH",    # flake8-pathlib
+    "PYI",    # flake8-pyi
+    "RET",    # flake8-return
+    "RSE",    # flake8-raise
+    "S",      # flake8-bandit
+    "SIM",    # flake8-simplify
+    "T20",    # flake8-print
+    "UP",     # pyupgrade
+    "W",      # pycodestyle / warning
+]
+
+ignore = [
+    "D202",   # No blank lines allowed after function docstring (found {num_lines})
+]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["aiochroma"]
+combine-as-imports = true
+split-on-trailing-comma = false
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = [
+    "PLR2004", # Magic value used in comparison
+    "S101",    # Use of `assert` detected
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"

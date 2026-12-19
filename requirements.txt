@@ -1,3 +1,0 @@
-# Requirements for AIOChroma
-
-aiohttp>=3.8.1
