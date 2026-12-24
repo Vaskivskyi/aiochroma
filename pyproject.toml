@@ -40,7 +40,7 @@ include = ["aiochroma*"]
 [dependency-groups]
 dev = [
     "mypy==2.5.0",
-    "prek==0.6.1",
+    "prek==0.6.2",
     "ruff==0.17.8",
 ]
 test = [
